@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قهرمان ساعت‌شناس | دبستان امیرکبیر</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:linear-gradient(135deg,#e8f4ff,#fff6dc);color:#18324b;min-height:100vh;padding:16px}
+main{max-width:620px;margin:0 auto}.panel{background:#fff;border-radius:22px;padding:20px;box-shadow:0 8px 28px #23456718;margin:14px 0}
+header{text-align:center;background:#174b7a;color:white;border-radius:22px;padding:22px}
+h1{font-size:clamp(23px,6vw,32px);margin:0 0 8px}header p{margin:0;color:#e3f2ff}
+.progress{height:10px;background:#e6edf3;border-radius:20px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:#20a36a;transition:.25s}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#52677b}
+.clock-wrap{display:flex;justify-content:center;margin:15px 0}
+svg{width:min(72vw,270px);height:auto}
+.question{font-size:20px;line-height:1.8;text-align:center;font-weight:bold}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:14px;background:#edf5fc;color:#173b5b;font-weight:bold}
+button.answer{border:2px solid #d5e5f2;min-height:58px}button.answer:disabled{cursor:default}
+button.correct{background:#d9f5e5;border-color:#1b9b59}button.wrong{background:#ffe3e3;border-color:#dc5555}
+.feedback{padding:13px;border-radius:14px;background:#f3f7fa;margin-top:14px;line-height:1.8;display:none}
+.primary{background:#1767a8;color:white;width:100%;margin-top:15px}
+.small{font-size:13px;color:#60758a;text-align:center;line-height:1.8}
+input{width:100%;padding:14px;border:1px solid #cbd9e5;border-radius:12px;font:inherit;margin:8px 0}
+.hide{display:none!important}.result{text-align:center;font-size:20px;line-height:2}
+@media(max-width:420px){.answers{grid-template-columns:1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>🏆 قهرمان ساعت‌شناس</h1><p>بازی هوشمند ریاضی پایه دوم | دبستان امیرکبیر</p></header>
+<section class="panel" id="start">
+<h2>سلام قهرمان کوچولو! 🌟</h2>
+<p>نام و نام خانوادگی‌ات را بنویس و وارد مسابقه شو.</p>
+<input id="student" maxlength="50" placeholder="نام و نام خانوادگی">
+<button class="primary" onclick="begin()">شروع بازی</button>
+<p class="small">در این بازی ساعت کامل، نیم‌ساعت، ربع‌ساعت و سه‌ربع را تمرین می‌کنی.</p>
+</section>
+<section class="panel hide" id="game">
+<div class="meta"><span id="level">مرحله ۱ از ۱۲</span><span id="score">امتیاز: ۰</span></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="clock-wrap"><svg id="clock" viewBox="0 0 240 240" role="img" aria-label="ساعت عقربه‌ای"></svg></div>
+<div class="question" id="prompt"></div>
+<div class="answers" id="answers"></div>
+<div class="feedback" id="feedback" aria-live="polite"></div>
+<button class="primary hide" id="next" onclick="nextQuestion()">سؤال بعدی</button>
+</section>
+<section class="panel hide" id="finish">
+<div class="result">🎉 آفرین <strong id="studentName"></strong>!<br>بازی را به پایان رساندی.</div>
+<div class="result">⭐ امتیاز تو: <strong id="finalScore"></strong> از ۱۲۰</div>
+<p id="message" class="small"></p>
+<button class="primary" onclick="location.reload()">بازی دوباره</button>
+<p class="small">نتیجه را به آموزگار خود اعلام کن.</p>
+</section>
+</main>
+<script>
+function applause(){
+  try{
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 0.04);
+    master.gain.setValueAtTime(0.9, ctx.currentTime + 2.0);
+    master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.0);
+    master.connect(ctx.destination);
+
+    // Dense, sharp hand-clap bursts with varied timing and tone.
+    for(let i=0;i<105;i++){
+      const start = ctx.currentTime + Math.random()*2.35;
+      const duration = 0.035 + Math.random()*0.055;
+      const length = Math.max(1, Math.floor(ctx.sampleRate*duration));
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for(let j=0;j<length;j++){
+        const t=j/length;
+        const envelope=Math.pow(1-t,2.4);
+        data[j]=(Math.random()*2-1)*envelope;
+      }
+      const source=ctx.createBufferSource();
+      const filter=ctx.createBiquadFilter();
+      const gain=ctx.createGain();
+      source.buffer=buffer;
+      filter.type="bandpass";
+      filter.frequency.value=1100+Math.random()*2300;
+      filter.Q.value=0.65+Math.random()*0.7;
+      gain.gain.setValueAtTime(0.0001,start);
+      gain.gain.exponentialRampToValueAtTime(0.65+Math.random()*0.3,start+0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+      source.connect(filter);filter.connect(gain);gain.connect(master);
+      source.start(start);source.stop(start+duration);
+    }
+    setTimeout(()=>ctx.close(),3400);
+  }catch(e){}
+}
+const questions=[
+{h:2,m:0,type:"ساعت کامل",opts:["ساعت ۲","ساعت ۳","ساعت ۴","ساعت ۵"],a:0,why:"عقربه بزرگ روی ۱۲ است؛ پس ساعت کامل را می‌خوانیم."},
+{h:6,m:0,type:"ساعت کامل",opts:["ساعت ۵","ساعت ۶","ساعت ۷","ساعت ۱۲"],a:1,why:"عقربه کوچک روی ۶ و عقربه بزرگ روی ۱۲ است."},
+{h:10,m:0,type:"ساعت کامل",opts:["۱۰","۱۱","۱۲","۹"],a:0,why:"عقربه بزرگ روی ۱۲ یعنی دقیقه صفر و ساعت ۱۰ است."},
+{h:3,m:30,type:"نیم‌ساعت",opts:["۳","۳ و نیم","۴ و نیم","۲ و نیم"],a:1,why:"عقربه بزرگ روی ۶ یعنی ۳۰ دقیقه یا نیم‌ساعت."},
+{h:8,m:30,type:"نیم‌ساعت",opts:["۸ و ربع","۸ و نیم","۹","۷ و نیم"],a:1,why:"وقتی عقربه بزرگ روی ۶ است، نیم‌ساعت گذشته است."},
+{h:11,m:30,type:"نیم‌ساعت",opts:["۱۱","۱۲ و نیم","۱۱ و نیم","۱۰ و نیم"],a:2,why:"عقربه کوچک بین ۱۱ و ۱۲ و عقربه بزرگ روی ۶ است."},
+{h:4,m:15,type:"ربع‌ساعت",opts:["۴ و ربع","۴ و نیم","۵","۳ و ربع"],a:0,why:"عقربه بزرگ روی ۳ یعنی ۱۵ دقیقه یا یک ربع."},
+{h:7,m:15,type:"ربع‌ساعت",opts:["۷ و نیم","۸","۷ و ربع","۶ و ربع"],a:2,why:"یک ربع یعنی ۱۵ دقیقه؛ عقربه بزرگ روی ۳ است."},
+{h:1,m:15,type:"ربع‌ساعت",opts:["۱ و ربع","۱ و نیم","۲ و ربع","۱۲ و ربع"],a:0,why:"۱۵ دقیقه پس از ساعت یک، می‌شود یک و ربع."},
+{h:5,m:45,type:"سه‌ربع",opts:["۵ و ربع","۵ و نیم","۶","۵ و سه‌ربع"],a:3,why:"عقربه بزرگ روی ۹ یعنی ۴۵ دقیقه یا سه‌ربع گذشته است."},
+{h:9,m:45,type:"سه‌ربع",opts:["۹ و سه‌ربع","۱۰ و ربع","۹ و نیم","۸ و سه‌ربع"],a:0,why:"۴۵ دقیقه برابر با سه‌ربع ساعت است."},
+{h:12,m:45,type:"سه‌ربع",opts:["۱۲ و ربع","۱۲ و سه‌ربع","۱ و نیم","۱۲ و نیم"],a:1,why:"عقربه بزرگ روی ۹ است؛ پس ۴۵ دقیقه از ۱۲ گذشته است."}
+];
+let index=0,score=0,name="";
+function fa(n){return String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d])}
+function begin(){name=document.getElementById("student").value.trim();if(!name){alert("لطفاً نام و نام خانوادگی‌ات را بنویس.");return}document.getElementById("start").classList.add("hide");document.getElementById("game").classList.remove("hide");render()}
+function drawClock(h,m){
+let s='<circle cx="120" cy="120" r="108" fill="#fffdf5" stroke="#23699e" stroke-width="5"/>';
+for(let i=1;i<=12;i++){let a=i*Math.PI/6,x=120+82*Math.sin(a),y=120-82*Math.cos(a);s+=`<text x="${x}" y="${y+7}" text-anchor="middle" font-size="18" font-weight="bold" fill="#174b7a">${fa(i)}</text>`}
+let ma=m*Math.PI/30,ha=((h%12)+m/60)*Math.PI/6;
+s+=`<line x1="120" y1="120" x2="${120+48*Math.sin(ha)}" y2="${120-48*Math.cos(ha)}" stroke="#e34d4d" stroke-width="8" stroke-linecap="round"/>`;
+s+=`<line x1="120" y1="120" x2="${120+76*Math.sin(ma)}" y2="${120-76*Math.cos(ma)}" stroke="#2375b9" stroke-width="5" stroke-linecap="round"/><circle cx="120" cy="120" r="6" fill="#173b5b"/>`;
+document.getElementById("clock").innerHTML=s;
+}
+function render(){
+let q=questions[index];drawClock(q.h,q.m);
+document.getElementById("level").textContent=`مرحله ${fa(index+1)} از ${fa(questions.length)} — ${q.type}`;
+document.getElementById("score").textContent=`امتیاز: ${fa(score)}`;
+document.getElementById("bar").style.width=(index/questions.length*100)+"%";
+document.getElementById("prompt").textContent="این ساعت چه زمانی را نشان می‌دهد؟";
+let box=document.getElementById("answers");box.innerHTML="";
+q.opts.forEach((v,i)=>{let b=document.createElement("button");b.className="answer";b.textContent=["الف) ","ب) ","ج) ","د) "][i]+v;b.onclick=()=>choose(i);box.appendChild(b)});
+document.getElementById("feedback").style.display="none";document.getElementById("next").classList.add("hide");
+}
+function choose(i){
+let q=questions[index],buttons=[...document.querySelectorAll(".answer")];buttons.forEach((b,j)=>{b.disabled=true;if(j===q.a)b.classList.add("correct");else if(j===i)b.classList.add("wrong")});
+let f=document.getElementById("feedback");f.style.display="block";
+if(i===q.a){score+=10;applause();f.innerHTML="آفرین! پاسخ درست است. 👏⭐<br>"+q.why}else{f.innerHTML="تلاش خوبی کردی! پاسخ درست: <b>"+q.opts[q.a]+"</b><br>"+q.why}
+document.getElementById("score").textContent=`امتیاز: ${fa(score)}`;document.getElementById("next").classList.remove("hide");document.getElementById("next").textContent=index===questions.length-1?"دیدن نتیجه نهایی":"سؤال بعدی";
+}
+function nextQuestion(){index++;if(index<questions.length)render();else{applause();document.getElementById("game").classList.add("hide");document.getElementById("finish").classList.remove("hide");document.getElementById("studentName").textContent=name;document.getElementById("finalScore").textContent=fa(score);document.getElementById("message").textContent=score>=100?"عالی بود! تو یک قهرمان ساعت‌شناس هستی! 🏆":score>=70?"خیلی خوب تلاش کردی؛ با تمرین قوی‌تر می‌شوی! 🌟":"آفرین که تا پایان ادامه دادی؛ دوباره تمرین کن و پیشرفتت را ببین! 🌱"}}
+</script>
+</body>
+</html>
